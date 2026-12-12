@@ -915,3 +915,33 @@ body.kg-locked .kexkg:hover{border-bottom-color:transparent!important;}
 .wl-stepper input{width:52px;height:32px;text-align:center;border:none;border-left:1px solid var(--border);border-right:1px solid var(--border);background:var(--bg2);color:var(--text);font-size:14px;font-family:var(--mono);}
 .wl-stepper input[placeholder="reps"]{width:44px;}
 .wl-add-row{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:7px;}
+.wl-rpe-select{height:32px;background:var(--bg2);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:0 6px;font-family:var(--mono);font-size:12px;cursor:pointer;}
+.wl-set-rpe{margin-left:3px;font-size:10px;color:var(--accent);opacity:.9;}
+
+/* ── Fadiga local por músculo no popover ── */
+.ftg-muscles{border-top:1px solid var(--border);padding-top:10px;margin-top:2px;display:flex;flex-direction:column;gap:5px;}
+.ftg-m-title{font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:2px;}
+.ftg-m-empty{font-size:11px;color:var(--lime);opacity:.85;}
+.ftg-m-row{display:flex;align-items:center;gap:7px;}
+.ftg-m-lbl{font-size:11px;color:var(--text);width:76px;flex-shrink:0;}
+.ftg-m-track{flex:1;height:4px;background:var(--border2);border-radius:3px;overflow:hidden;}
+.ftg-m-fill{height:100%;border-radius:3px;transition:width .3s ease;}
+.ftg-m-val{font-family:var(--mono);font-size:10px;font-weight:600;width:30px;text-align:right;flex-shrink:0;}
+
+/* ── Cronômetro de descanso ── */
+.rest-timer-bar{display:none;position:fixed;left:50%;transform:translateX(-50%);bottom:16px;z-index:1100;width:min(460px,calc(100% - 24px));background:var(--card);border:1px solid var(--border2);border-radius:11px;box-shadow:0 8px 32px rgba(0,0,0,.55);overflow:hidden;}
+.rest-timer-bar.on{display:block;}
+.rest-timer-bar.done{border-color:var(--lime);}
+.rt-progress{height:3px;background:linear-gradient(90deg,var(--teal),var(--lime));transition:width .4s linear;}
+.rt-inner{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;flex-wrap:wrap;}
+.rt-left{display:flex;align-items:baseline;gap:8px;}
+.rt-lbl{font-family:var(--mono);font-size:9px;letter-spacing:.07em;color:var(--muted);}
+.rest-timer-bar.done .rt-lbl{color:var(--lime);font-weight:700;}
+.rt-time{font-family:var(--mono);font-size:18px;font-weight:700;color:var(--text);}
+.rt-presets,.rt-controls{display:flex;align-items:center;gap:4px;}
+.rt-preset,.rt-btn{background:var(--bg3);border:1px solid var(--border);color:var(--muted);border-radius:6px;padding:3px 7px;font-family:var(--mono);font-size:10px;cursor:pointer;}
+.rt-preset.active,.rt-btn.active{border-color:var(--accent);color:var(--accent);}
+.rt-close{color:var(--red);}
+@media(max-width:768px){
+  .rest-timer-bar{bottom:calc(64px + 10px);}
+}

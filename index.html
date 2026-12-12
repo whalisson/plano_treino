@@ -132,6 +132,7 @@
       <span style="color:var(--amber)">▼ Negativo</span> → fadiga acumulada, bloco pesado.<br>
       <span style="color:var(--red)">✖ Muito negativo</span> → risco de overtraining.</div>
   </div>
+  <div id="ftgMusclePanel" class="ftg-muscles"></div>
 </div>
 
 <!-- ══ MODAL: Login com Google ══ -->
@@ -254,8 +255,7 @@
         <label style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:6px;">Idade</label>
         <div style="display:flex;align-items:center;gap:6px;">
           <input id="user-age" type="number" inputmode="numeric" min="14" max="80" value="28"
-            style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:16px;font-family:var(--mono);padding:8px 10px;text-align:center;"
-            oninput="saveState();updateFadigaBar()">
+            style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:16px;font-family:var(--mono);padding:8px 10px;text-align:center;">
           <span style="font-size:12px;color:var(--muted);white-space:nowrap;">anos</span>
         </div>
       </div>
@@ -263,8 +263,7 @@
         <label style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;display:block;margin-bottom:6px;">Exp. de treino</label>
         <div style="display:flex;align-items:center;gap:6px;">
           <input id="user-exp" type="number" inputmode="numeric" min="0" max="40" value="3"
-            style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:16px;font-family:var(--mono);padding:8px 10px;text-align:center;"
-            oninput="saveState();updateFadigaBar()">
+            style="width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:16px;font-family:var(--mono);padding:8px 10px;text-align:center;">
           <span style="font-size:12px;color:var(--muted);white-space:nowrap;">anos</span>
         </div>
       </div>
@@ -354,7 +353,6 @@
   </div>
 
 </div>
-</div>
 
 <!-- ══ LOGBOOK ══ -->
 <div class="pg" id="pg-logbook">
@@ -364,7 +362,7 @@
     <button id="btnDeload" class="mag" style="margin-left:auto;font-family:var(--mono);font-size:11px;letter-spacing:.04em;padding:4px 10px;">DELOAD</button>
   </div>
   <div class="sub">arraste exercícios do banco · plano fixo · edite arrastando</div>
-  <div id="weeklyVolumeBanner" style="display:none;margin-bottom:10px;padding:8px 14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);display:flex;align-items:center;gap:10px;font-size:12px;">
+  <div id="weeklyVolumeBanner" style="display:none;margin-bottom:10px;padding:8px 14px;background:var(--bg3);border-radius:8px;border:1px solid var(--border);align-items:center;gap:10px;font-size:12px;">
     <span style="color:var(--muted);">Volume semanal total</span>
     <span id="weeklyVolumeVal" style="font-family:var(--mono);font-weight:700;color:var(--teal);font-size:14px;">0</span>
     <span style="color:var(--muted);">kg</span>
@@ -873,12 +871,12 @@
         <div style="font-size:15px;font-weight:600;" id="mExecRPETitle"></div>
         <div style="font-size:11px;color:var(--muted);margin-top:2px;" id="mExecRPEDate"></div>
       </div>
-      <button class="sec" id="btnCloseExecRPE" style="padding:5px 12px;font-size:12px;flex-shrink:0;">✕ Fechar</button>
+      <button class="sec js-close-exec-rpe" id="btnCloseExecRPE" style="padding:5px 12px;font-size:12px;flex-shrink:0;">✕ Fechar</button>
     </div>
     <div id="mExecRPEBody" style="padding:12px 14px 4px;display:flex;flex-direction:column;gap:10px;"></div>
     <div style="padding:10px 14px 14px;border-top:1px solid var(--border);display:flex;gap:8px;position:sticky;bottom:0;background:var(--card);border-radius:0 0 13px 13px;">
       <button onclick="concludeExecRPE()" style="flex:1;background:rgba(74,222,128,.18);border:1px solid rgba(74,222,128,.35);color:var(--green);">✓ Concluir Treino</button>
-      <button class="sec" id="btnCloseExecRPE" style="padding:9px 14px;">✕ Fechar</button>
+      <button class="sec js-close-exec-rpe" style="padding:9px 14px;">✕ Fechar</button>
     </div>
   </div>
 </div>
@@ -930,6 +928,18 @@
         <input type="number" inputmode="numeric" id="mExLogReps" placeholder="reps">
         <button class="wl-step" type="button" onclick="wlStep('mExLogReps',1)">+</button>
       </div>
+      <select id="mExLogRpe" class="wl-rpe-select" title="RPE opcional">
+        <option value="">RPE</option>
+        <option value="6">@6</option>
+        <option value="6.5">@6.5</option>
+        <option value="7">@7</option>
+        <option value="7.5">@7.5</option>
+        <option value="8">@8</option>
+        <option value="8.5">@8.5</option>
+        <option value="9">@9</option>
+        <option value="9.5">@9.5</option>
+        <option value="10">@10</option>
+      </select>
       <button id="btnAddSetExLog">+ Série</button>
     </div>
     <div class="mbtns">
@@ -992,13 +1002,14 @@
 
   <div id="feederList" class="feeder-list"></div>
 
-  <div id="feederDetail" style="display:none;">
+    <div id="feederDetail" style="display:none;">
     <div class="feeder-detail-card">
       <div id="feederDetailTitle" class="feeder-detail-title"></div>
       <div id="feederSets" class="feeder-sets"></div>
     </div>
   </div>
 </div>
+</main>
 
 <!-- Firebase SDK (compat) -->
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -1085,5 +1096,6 @@ window.showConfirm = function(title, msg, onOk) {
     Pico
   </button>
 </div>
+<div id="restTimerBar" class="rest-timer-bar" aria-live="polite"></div>
 </body>
 </html>

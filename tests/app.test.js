@@ -142,6 +142,19 @@ describe('applyState()', () => {
     applyState({ cycleStartDates: dates });
     expect(cycleStartDates).toBe(dates);
   });
+  test('gorila-state-loaded não sobrescreve estado local mais recente por backup remoto antigo', () => {
+    applyState({ rmSupino: 120, savedAt: 2000000 });
+    expect(document.getElementById('rm-supino').value).toBe('120');
+
+    global.fbSave = vi.fn();
+    document.dispatchEvent(new CustomEvent('gorila-state-loaded', {
+      detail: { data: { rmSupino: 80, savedAt: 1000000 } },
+    }));
+
+    expect(document.getElementById('rm-supino').value).toBe('120');
+    expect(global.fbSave).toHaveBeenCalled();
+    delete global.fbSave;
+  });
 });
 
 describe('liftKeyForExerciseName()', () => {

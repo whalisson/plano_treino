@@ -37,8 +37,13 @@ jobs:
           printf 'var FIREBASE_CONFIG = {\n  apiKey: "%s",\n  authDomain: "%s",\n  projectId: "%s",\n  storageBucket: "%s",\n  messagingSenderId: "%s",\n  appId: "%s"\n};\n' \
             "$API_KEY" "$AUTH_DOMAIN" "$PROJECT_ID" "$STORAGE_BUCKET" "$MESSAGING_SENDER" "$APP_ID" \
             > js/firebase-config.js
-          echo "✓ firebase-config.js gerado:"
-          cat js/firebase-config.js
+          echo "✓ firebase-config.js gerado"
+
+      - name: Prepara artefato de produção
+        run: |
+          mkdir -p _site
+          cp index.html manifest.json sw.js _site/
+          cp -r css js img _site/
 
       - name: Configura GitHub Pages
         uses: actions/configure-pages@v4
@@ -46,7 +51,7 @@ jobs:
       - name: Faz upload dos arquivos
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "."
+          path: "_site"
 
       - name: Deploy
         id: deployment

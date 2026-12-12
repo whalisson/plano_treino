@@ -18,6 +18,7 @@ vi.hoisted(() => {
     <div id="ftgAtlBar"></div><div id="ftgAtlVal"></div>
     <div id="ftgCtlBar"></div><div id="ftgCtlVal"></div>
     <div id="ftgTsbBar"></div><div id="ftgTsbVal"></div>
+    <div id="ftgMusclePanel"></div>
 
     <!-- RMs globais -->
     <input id="rm-supino" value="74">
@@ -152,7 +153,8 @@ vi.hoisted(() => {
     <div    id="mExecRPEDate"></div>
     <div    id="mExecRPEBody"></div>
     <div    id="mExecRPEContent"></div>
-    <button id="btnCloseExecRPE"></button>
+    <button id="btnCloseExecRPE" class="js-close-exec-rpe"></button>
+    <button id="btnCloseExecRPEFooter" class="js-close-exec-rpe"></button>
     <div    id="execToast"></div>
 
     <!-- Undo Toast -->
@@ -181,12 +183,41 @@ vi.hoisted(() => {
     <div    id="mExLogSets"></div>
     <input  id="mExLogKg" type="number" value="">
     <input  id="mExLogReps" type="number" value="">
+    <select id="mExLogRpe">
+      <option value=""></option>
+      <option value="6">6</option><option value="6.5">6.5</option>
+      <option value="7">7</option><option value="7.5">7.5</option>
+      <option value="8">8</option><option value="8.5">8.5</option>
+      <option value="9">9</option><option value="9.5">9.5</option>
+      <option value="10">10</option>
+    </select>
     <button id="btnAddSetExLog"></button>
     <button id="btnCancelExLog"></button>
     <button id="btnSaveExLog"></button>
 
+    <!-- Volume / Timer / Anilhas / Feeder / Pico -->
+    <div id="volumeZonesCard"></div>
+    <div id="restTimerBar"></div>
+    <div id="anilhasModeToggle"></div>
+    <div id="anilhasLifts"></div>
+    <div id="anilhasDetail"></div>
+    <div id="anilhasDetailTitle"></div>
+    <div id="anilhasTotalKg"></div>
+    <div id="anilhasSideKg"></div>
+    <div id="anilhasSVG"></div>
+    <div id="anilhasBreakdown"></div>
+    <div id="feederList"></div>
+    <div id="feederDetail"></div>
+    <div id="feederDetailTitle"></div>
+    <div id="feederSets"></div>
+    <div id="pg-pico"></div>
+    <div id="mPicoLog"></div>
+    <div id="picoLogWeekLabel"></div>
+    <select id="picoLogDay"><option value="0">Segunda</option></select>
+
     <!-- App / navegação -->
-    <div    id="ntabs"></div>
+    <div id="ntabs"><div class="ntab" data-p="logbook"></div></div>
+    <div id="pg-logbook" class="pg"></div>
     <button id="btnExport"></button>
     <input  id="inputImport" type="file">
   `;
@@ -203,9 +234,20 @@ vi.hoisted(() => {
     update() {}
   };
 
-  // ── URL mocks ──
+  // ── URL & Canvas/Anchor mocks (elimina warnings do JSDOM) ──
   globalThis.URL.createObjectURL = () => 'blob:mock';
   globalThis.URL.revokeObjectURL = () => {};
+  if (typeof HTMLCanvasElement !== 'undefined') {
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
+      clearRect: vi.fn(), fillRect: vi.fn(), beginPath: vi.fn(), moveTo: vi.fn(),
+      lineTo: vi.fn(), closePath: vi.fn(), stroke: vi.fn(), fill: vi.fn(),
+      arc: vi.fn(), fillText: vi.fn(), setLineDash: vi.fn(),
+      createLinearGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+    }));
+  }
+  if (typeof HTMLAnchorElement !== 'undefined') {
+    HTMLAnchorElement.prototype.click = vi.fn();
+  }
 
   // ── idbSet / idbGet proxy (allows tests to swap implementations) ──
   let _idbSetImpl = vi.fn(() => Promise.resolve());

@@ -1,7 +1,7 @@
 // ── GORILA GYM — periodizacao.js ─────────────
 // Tabela de periodização, lifts customizados, histórico de ciclos e banner de PR
 
-import { uid, g, round05, getWeekRange, parseSetCount, showUndo, saveState,
+import { uid, g, round05, getWeekRange, parseSetCount, showUndo, saveState, esc,
   BASE_SUP, BASE_AGA, BASE_TER,
   checksState, setChecksState, rmTestValues, setRmTestValues,
   kgHistory, customLifts, cycleHistory, setCycleHistory, cycleStartDates,
@@ -800,7 +800,7 @@ export function renderCustomLifts() {
     ps.innerHTML =
       '<div class="psh" id="' + pshId + '">'
       + '<img src="img/any_cyber.png" style="height:72px;width:auto;object-fit:contain;margin-right:4px;vertical-align:middle;mix-blend-mode:screen;">'
-      + '<span class="pstitle" style="color:' + color + ';">' + lift.name + '</span>'
+      + '<span class="pstitle" style="color:' + color + ';">' + esc(lift.name) + '</span>'
       + '<span class="pschev" id="' + chevId + '" style="margin-left:8px;">▼</span>'
       + '</div>'
       + '<div class="psb" id="' + psbId + '"><div id="' + tblId + '"></div></div>';
@@ -824,7 +824,7 @@ export function renderCustomLifts() {
         card.innerHTML =
           '<img src="img/any_cyber.png" class="rm-img" alt="" style="mix-blend-mode:screen;">'
           + '<div class="rm-top">'
-          + '<div class="rm-label">' + lift.name.toUpperCase() + ' <em>· 1RM</em></div>'
+          + '<div class="rm-label">' + esc(lift.name.toUpperCase()) + ' <em>· 1RM</em></div>'
           + '<canvas id="' + sparkId + '" class="rm-spark" width="80" height="36"></canvas>'
           + '</div>'
           + '<div class="rm-val-row">'

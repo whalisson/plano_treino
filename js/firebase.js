@@ -188,7 +188,11 @@ function fbLoadByUid(uid) {
       if (!doc.exists) return null;
       var d = doc.data();
       if (d && d.payload) {
-        try { return JSON.parse(d.payload); } catch(e) { return null; }
+        try {
+          var parsed = JSON.parse(d.payload);
+          if (parsed && !parsed.savedAt && d.savedAt) parsed.savedAt = d.savedAt;
+          return parsed;
+        } catch(e) { return null; }
       }
       return d || null;
     });

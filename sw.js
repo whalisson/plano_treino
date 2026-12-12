@@ -1,7 +1,7 @@
-// Gorila Gym — Service Worker v65
+// Gorila Gym — Service Worker v66
 // Bump CACHE só quando precisar forçar limpeza total (mudança estrutural).
 // Para deploys normais, stale-while-revalidate atualiza os assets automaticamente.
-const CACHE = 'gorila-gym-v65';
+const CACHE = 'gorila-gym-v66';
 const ASSETS = [
   './index.html',
   './css/styles.css',
@@ -19,16 +19,18 @@ const ASSETS = [
   './js/pico.js',
   './js/anilhas.js',
   './js/feeder.js',
+  './js/timer.js',
   './js/firebase.js',
   './js/firebase-config.js',
   './js/app.js',
   './manifest.json',
+  './img/icon.png',
   './img/icon.svg',
   './img/supino_cyber.png',
   './img/agacha_cyber.png',
   './img/terra_cyber.png',
   './img/any_cyber.png',
-  'https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap',
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap',
   'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js',
 ];
 

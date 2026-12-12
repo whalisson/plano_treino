@@ -1,9 +1,10 @@
 // ── GORILA GYM — volume.js ────────────────────
 // MEV / MAV / MRV semanal por grupo muscular (metodologia RP)
 
-import { periodLog, customLifts } from './state.js';
+import { periodLog, customLifts, parseSetCount, liftKeyForExerciseName } from './state.js';
 import { workoutLog } from './workoutlog.js';
-import { bank, detectExerciseGroup } from './logbook.js';
+import { rpeBlocks } from './rpe.js';
+import { board, bank, detectExerciseGroup } from './logbook.js';
 
 var ZONES = {
   push: { label:'Push', mev:8,  mavLo:10, mavHi:20, mrv:25, col:'var(--mag)'   },
@@ -12,41 +13,74 @@ var ZONES = {
   core: { label:'Core', mev:6,  mavLo:8,  mavHi:16, mrv:20, col:'var(--amber)' },
 };
 
-// Mapeamento dos lifts da periodização para grupo muscular
 var PERIOD_LIFT_GROUP = {
   supino: 'push',
   agacha: 'legs',
   terra:  'pull',
 };
 
-function calcWeeklySets() {
-  var cutoff  = Date.now() - 7 * 24 * 60 * 60 * 1000;
-  var acc     = { push:0, pull:0, legs:0, core:0 };
-  var hasReal = false;
+function _dayKey(ts) {
+  var d = new Date(ts);
+  return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+}
+
+function _resolveGroup(name, explicitGroup) {
+  return explicitGroup
+    || detectExerciseGroup(name || '')
+    || ((bank.find(function(b) { return b.name === name; }) || {}).group)
+    || '';
+}
+
+export function calcWeeklySets() {
+  var cutoff      = Date.now() - 7 * 24 * 60 * 60 * 1000;
+  var acc         = { push:0, pull:0, legs:0, core:0 };
+  var hasReal     = false;
+  var loggedLiftDays = new Set();
 
   // Fonte 1: logbook — séries reais registradas nos últimos 7 dias
   workoutLog
     .filter(function(s) { return s.finishedAt && s.startedAt >= cutoff; })
     .forEach(function(s) {
-      s.exercises.forEach(function(ex) {
-        var grp = ex.group
-          || detectExerciseGroup(ex.name || '')
-          || ((bank.find(function(b) { return b.name === ex.name; }) || {}).group)
-          || '';
-        if (grp && acc[grp] !== undefined && ex.sets.length) {
+      var dk = _dayKey(s.startedAt);
+      (s.exercises || []).forEach(function(ex) {
+        var grp = _resolveGroup(ex.name, ex.group);
+        if (grp && acc[grp] !== undefined && ex.sets && ex.sets.length) {
           acc[grp] += ex.sets.length;
           hasReal = true;
         }
+        var lk = liftKeyForExerciseName(ex.name || '');
+        if (lk && ex.sets && ex.sets.length) loggedLiftDays.add(dk + '|' + lk);
       });
     });
 
-  // Fonte 2: periodização — checkboxes marcados nos últimos 7 dias com pct >= 60%
+  // Fonte 2: blocos RPE executados nos últimos 7 dias
+  rpeBlocks.forEach(function(blk) {
+    (blk.execHistory || []).forEach(function(exec) {
+      if (!exec.date || exec.date < cutoff) return;
+      var dk = _dayKey(exec.date);
+      (exec.exercises || []).forEach(function(ex) {
+        var sets = (ex.sets || []).filter(function(st) {
+          return st.realRpe !== null && st.realRpe !== undefined || (st.kg > 0 && st.reps > 0);
+        });
+        if (!sets.length) return;
+        var grp = _resolveGroup(ex.name, ex.group);
+        if (grp && acc[grp] !== undefined) {
+          acc[grp] += sets.length;
+          hasReal = true;
+        }
+        var lk = liftKeyForExerciseName(ex.name || '');
+        if (lk) loggedLiftDays.add(dk + '|' + lk);
+      });
+    });
+  });
+
+  // Fonte 3: periodização — checkboxes marcados nos últimos 7 dias com pct >= 60% (deduplicado)
   periodLog
     .filter(function(e) { return e.ts >= cutoff && e.pct >= 0.60; })
     .forEach(function(e) {
+      if (loggedLiftDays.has(_dayKey(e.ts) + '|' + e.liftKey)) return;
       var grp = PERIOD_LIFT_GROUP[e.liftKey];
       if (!grp) {
-        // lift personalizado: tenta detectar pelo nome
         var cl = customLifts.find(function(l) { return l.id === e.liftKey; });
         grp = cl ? detectExerciseGroup(cl.name || '') : '';
       }
@@ -56,7 +90,19 @@ function calcWeeklySets() {
       }
     });
 
-  return { sets:acc, source:'real' };
+  if (hasReal) return { sets: acc, source: 'real' };
+
+  // Fallback: volume planejado semanal do board quando ainda não há registros reais
+  var planned = { push:0, pull:0, legs:0, core:0 };
+  (board || []).forEach(function(day) {
+    (day || []).forEach(function(ex) {
+      var grp = _resolveGroup(ex.name, ex.group);
+      if (grp && planned[grp] !== undefined) {
+        planned[grp] += parseSetCount(String(ex.reps || ''));
+      }
+    });
+  });
+  return { sets: planned, source: 'plan' };
 }
 
 function p(v, cap) {
@@ -155,7 +201,6 @@ export function renderVolumeBars() {
     '</div>' +
     rows;
 
-  // Wires up the help popover after each render (button is recreated by innerHTML)
   var helpBtn = document.getElementById('vmrvHelpBtn');
   var helpPop = document.getElementById('vmrvHelpPop');
   if (helpBtn && helpPop) {

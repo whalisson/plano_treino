@@ -7,6 +7,7 @@
  * e estado: workoutLog / setWorkoutLog
  */
 
+import { stopRestTimer } from '../js/timer.js';
 import {
   workoutLog,
   setWorkoutLog,
@@ -453,5 +454,49 @@ describe('normalizeWorkoutLog() — sessoes legadas no pseudo-dia 7', () => {
   test('nao quebra com entrada invalida', () => {
     expect(normalizeWorkoutLog(null)).toBeNull();
     expect(normalizeWorkoutLog([])).toEqual([]);
+  });
+});
+
+describe('RPE opcional e agrupamento de sessões no exLogSave', () => {
+  beforeEach(() => {
+    setWorkoutLog([]);
+    setBoard([[
+      { id: 'bi-1', srcId: 'ex-1', name: 'Supino Reto', group: 'push', kg: 80, reps: '3x8' },
+      { id: 'bi-2', srcId: 'ex-2', name: 'Crucifixo',   group: 'push', kg: 20, reps: '3x12' },
+    ], [], [], [], [], [], []]);
+    document.getElementById('mExLogRpe').value = '';
+  });
+
+  afterEach(() => {
+    stopRestTimer();
+  });
+
+  test('addSet preserva rpe quando informado e omite quando ausente', () => {
+    const s = createWorkoutSession(BOARD_STUB, 0, DATE_STR);
+    const withRpe = addSet(s, 'Supino Reto', { reps: 5, kg: 85, rpe: 8.5 });
+    expect(withRpe.exercises[0].sets[0].rpe).toBe(8.5);
+
+    const noRpe = addSet(s, 'Supino Reto', { reps: 5, kg: 85 });
+    expect(noRpe.exercises[0].sets[0].rpe).toBeUndefined();
+  });
+
+  test('exLogSave agrupa múltiplos exercícios do mesmo dia na mesma sessão', () => {
+    openExLog(board, 0, 0);
+    document.getElementById('mExLogKg').value = '80';
+    document.getElementById('mExLogReps').value = '8';
+    document.getElementById('mExLogRpe').value = '8';
+    exLogAddSet();
+    exLogSave();
+
+    openExLog(board, 0, 1);
+    document.getElementById('mExLogKg').value = '20';
+    document.getElementById('mExLogReps').value = '12';
+    document.getElementById('mExLogRpe').value = '';
+    exLogAddSet();
+    exLogSave();
+
+    expect(workoutLog).toHaveLength(1);
+    expect(workoutLog[0].exercises).toHaveLength(2);
+    expect(workoutLog[0].exercises[0].sets[0].rpe).toBe(8);
   });
 });

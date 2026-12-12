@@ -1,22 +1,22 @@
 /**
- * Testes — fadiga.js (modelo Banister: ATL / CTL / TSB)
+ * Testes — fadiga.js (modelo híbrido EWMA sistêmico + fadiga local por músculo)
  *
- * O módulo lê estado vivo de workoutlog/rpe/state e o DOM dos RMs. Cada cenário
- * monta esse estado do zero e zera os memos com resetFadigaCaches().
+ * O módulo lê estado vivo de workoutlog/rpe/state/cardio e o DOM dos RMs.
+ * Cada cenário monta esse estado do zero e zera os memos com resetFadigaCaches().
  */
 
 import {
   getFatigaRaw, calcFadiga, checkDeload, checkOverreaching, calcRestDays,
-  calcTSBProjection, effortFactor, intensityFromSet,
+  calcTSBProjection, effortFactor, intensityFromSet, estimateSetRIR, rirFatigueFactor,
   _patternKeyOf, resetFadigaCaches, NEURAL_KNEE, OTHER_INT_CAP,
 } from '../js/fadiga.js';
 import { setWorkoutLog } from '../js/workoutlog.js';
 import { setRpeBlocks } from '../js/rpe.js';
 import { setPeriodLog, customLifts } from '../js/state.js';
+import { setCardioExtra } from '../js/cardio.js';
 
 const DAY = 86400000;
 
-// Mapeamento de lift nomeado — normalmente registrado por app.js
 function installLiftKeys() {
   globalThis.liftKeyForExerciseName = function(name) {
     const n = String(name || '').toLowerCase();
@@ -34,14 +34,15 @@ function session(startedAt, exercises) {
 function ex(name, sets, extra) {
   return Object.assign({ name, group: '', sets }, extra || {});
 }
-function sets(n, kg, reps) {
-  return Array.from({ length: n }, () => ({ kg, reps, completedAt: 0 }));
+function sets(n, kg, reps, extra) {
+  return Array.from({ length: n }, () => Object.assign({ kg, reps, completedAt: 0 }, extra || {}));
 }
 
 function reset() {
   setWorkoutLog([]);
   setRpeBlocks([]);
   setPeriodLog([]);
+  setCardioExtra([]);
   customLifts.length = 0;
   document.getElementById('user-age').value = '28';
   document.getElementById('user-exp').value = '3';
@@ -54,7 +55,7 @@ function reset() {
 beforeEach(() => { installLiftKeys(); reset(); });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// effortFactor — custo de esforço por intensidade
+// effortFactor / intensityFromSet / estimateSetRIR / rirFatigueFactor
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('effortFactor()', () => {
@@ -86,10 +87,6 @@ describe('effortFactor()', () => {
   });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// intensityFromSet — intensidade efetiva via Epley
-// ─────────────────────────────────────────────────────────────────────────────
-
 describe('intensityFromSet()', () => {
   test('single no 1RM dá intensidade 1.0', () => {
     expect(intensityFromSet(100, 1, 100)).toBeCloseTo(1.0, 6);
@@ -104,20 +101,26 @@ describe('intensityFromSet()', () => {
   });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Invariante do componente neural
-// ─────────────────────────────────────────────────────────────────────────────
+describe('estimateSetRIR() e rirFatigueFactor()', () => {
+  test('RPE real informado tem precedência sobre estimativa por %1RM', () => {
+    expect(estimateSetRIR(80, 5, 100, 9)).toBeCloseTo(1, 5);
+    expect(estimateSetRIR(80, 5, 100, 7)).toBeCloseTo(3, 5);
+  });
+
+  test('menor RIR (mais próximo da falha) gera maior custo de fadiga', () => {
+    expect(rirFatigueFactor(0)).toBeGreaterThan(rirFatigueFactor(2));
+    expect(rirFatigueFactor(2)).toBeGreaterThan(rirFatigueFactor(5));
+  });
+});
 
 describe('rampa neural — invariante de alcance', () => {
   test('o cap de _other fica ACIMA do joelho neural', () => {
-    // Com cap 0.90 < joelho 0.92, nenhum exercício sem lift nomeado
-    // alcançava o componente neural, por mais pesado que fosse.
     expect(OTHER_INT_CAP).toBeGreaterThan(NEURAL_KNEE);
   });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// _patternKeyOf — grupo persistido tem precedência sobre keywords
+// _patternKeyOf — resolução de padrão
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('_patternKeyOf() — resolução de padrão', () => {
@@ -143,7 +146,7 @@ describe('_patternKeyOf() — resolução de padrão', () => {
     expect(_patternKeyOf('Crucifixo Inclinado', '')).toBe('iso_chest');
   });
 
-  test('core não é mais classificado como cardio', () => {
+  test('core não é classificado como cardio', () => {
     expect(_patternKeyOf('Prancha Isométrica', '')).toBe('core');
     expect(_patternKeyOf('Abdominal Infra', '')).toBe('core');
   });
@@ -170,6 +173,7 @@ describe('getFatigaRaw() — contrato', () => {
     expect(r.ctl).toBe(0);
     expect(r.steadyState).toBeGreaterThan(0);
     expect(r.steadyStateCTL).toBeGreaterThan(0);
+    expect(r.muscleFatigue).toBeDefined();
   });
 
   test('devolve tauAtlDays utilizável', () => {
@@ -224,10 +228,6 @@ describe('getFatigaRaw() — contrato', () => {
   });
 });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// ex.group alimenta o modelo — antes tudo que não casava keyword virava isolation
-// ─────────────────────────────────────────────────────────────────────────────
-
 describe('ex.group alimenta o modelo', () => {
   test('nome desconhecido com group legs pesa mais que sem group', () => {
     const now = Date.now();
@@ -241,7 +241,6 @@ describe('ex.group alimenta o modelo', () => {
     resetFadigaCaches();
     const comGrupo = getFatigaRaw().fatigue;
 
-    // isolation tem tlScale 0.35; legs tem 1.0 — a diferença precisa ser grande
     expect(comGrupo).toBeGreaterThan(semGrupo * 2);
   });
 
@@ -254,51 +253,170 @@ describe('ex.group alimenta o modelo', () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Cross-fatigue — mapas musculares vazios zeravam o vazamento
+// Fadiga local por músculo e cross-fatigue real
 // ─────────────────────────────────────────────────────────────────────────────
 
-describe('cross-fatigue entre músculos compartilhados', () => {
-  // O vazamento é superaditivo: treinar A e B juntos custa mais que A e B
-  // isolados, e a diferença é exatamente o cross-fatigue. Comparar dois pares
-  // diferentes não serviria — τ e excêntrico distintos mascaram o efeito.
-  const now = Date.now();
-  const fatigueOf = (exercises) => {
-    setWorkoutLog([session(now - DAY, exercises)]);
+describe('fadiga local por músculo (muscleFatigue)', () => {
+  test('Terra eleva lombar/glúteos/isquios mantendo peitoral zerado', () => {
+    const now = Date.now();
+    setWorkoutLog([session(now - DAY, [ex('Levantamento Terra', sets(5, 160, 3))])]);
     resetFadigaCaches();
-    return getFatigaRaw(now).fatigue;
-  };
-  const rosca    = () => ex('Rosca Direta',   sets(4, 30, 10));
-  const remada   = () => ex('Remada Curvada', sets(4, 70, 10));
-  const legPress = () => ex('Leg Press 45',   sets(4, 70, 10));
-
-  test('isolado de bíceps vaza para puxada (músculo em comum)', () => {
-    const a  = fatigueOf([rosca()]);
-    const b  = fatigueOf([remada()]);
-    const ab = fatigueOf([rosca(), remada()]);
-    expect(ab).toBeGreaterThan(a + b);
+    const mf = getFatigaRaw(now).muscleFatigue;
+    expect(mf.eretores).toBeGreaterThan(0);
+    expect(mf.gluteos).toBeGreaterThan(0);
+    expect(mf.isquio).toBeGreaterThan(0);
+    expect(mf.peitoral).toBe(0);
   });
 
-  test('bíceps e quadríceps não compartilham motor — sem vazamento', () => {
-    const a  = fatigueOf([rosca()]);
-    const c  = fatigueOf([legPress()]);
-    const ac = fatigueOf([rosca(), legPress()]);
-    expect(ac).toBeCloseTo(a + c, 6);
+  test('Supino eleva peitoral/tríceps mantendo quadríceps zerado', () => {
+    const now = Date.now();
+    setWorkoutLog([session(now - DAY, [ex('Supino Reto', sets(5, 85, 5))])]);
+    resetFadigaCaches();
+    const mf = getFatigaRaw(now).muscleFatigue;
+    expect(mf.peitoral).toBeGreaterThan(0);
+    expect(mf.triceps).toBeGreaterThan(0);
+    expect(mf.quadriceps).toBe(0);
   });
 
-  test('isolado não reconhecido não vaza (músculo desconhecido)', () => {
-    const desconhecido = () => ex('Zzzz Qualquer Coisa', sets(4, 40, 10));
-    const a  = fatigueOf([desconhecido()]);
-    const b  = fatigueOf([remada()]);
-    const ab = fatigueOf([desconhecido(), remada()]);
-    expect(ab).toBeCloseTo(a + b, 6);
+  test('Rosca e Remada compartilham fadiga local no bíceps', () => {
+    const now = Date.now();
+    setWorkoutLog([session(now - DAY, [ex('Remada Curvada', sets(4, 70, 10))])]);
+    resetFadigaCaches();
+    const soRemada = getFatigaRaw(now).muscleFatigue.biceps;
+
+    setWorkoutLog([session(now - DAY, [
+      ex('Remada Curvada', sets(4, 70, 10)),
+      ex('Rosca Direta', sets(4, 30, 10)),
+    ])]);
+    resetFadigaCaches();
+    const juntos = getFatigaRaw(now).muscleFatigue.biceps;
+
+    expect(juntos).toBeGreaterThan(soRemada);
   });
 
-  test('cardio é fadiga sistêmica — não vaza por sobreposição', () => {
-    const esteira = () => ex('Esteira 20min', sets(1, 1, 20));
-    const a  = fatigueOf([esteira()]);
-    const b  = fatigueOf([remada()]);
-    const ab = fatigueOf([esteira(), remada()]);
-    expect(ab).toBeCloseTo(a + b, 6);
+  test('cardio adiciona fadiga sistêmica sem fatigar peitoral', () => {
+    const now = Date.now();
+    const d = new Date(now - DAY);
+    const dStr = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear();
+    setCardioExtra([{ d: dStr, t: 60, type: 'corrida' }]);
+    resetFadigaCaches();
+    const r = getFatigaRaw(now);
+    expect(r.fatigue).toBeGreaterThan(0);
+    expect(r.muscleFatigue.peitoral).toBe(0);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Regressões do modelo EWMA (novos testes de correção)
+// ─────────────────────────────────────────────────────────────────────────────
+
+describe('regressões fisiológicas do modelo EWMA', () => {
+  test('regime estável a 90% 1RM por 42d não dispara falso positivo de deload nem overreaching', () => {
+    const now = Date.now();
+    const log = [];
+    for (let d = 56; d >= 1; d -= 2) {
+      log.push(session(now - d * DAY, [
+        ex('Supino Reto', sets(3, 90, 2)),
+        ex('Agachamento Livre', sets(3, 126, 2)),
+      ]));
+    }
+    setWorkoutLog(log);
+    resetFadigaCaches();
+    const r = getFatigaRaw(now);
+    expect(r.acwr).toBeGreaterThan(0.8);
+    expect(r.acwr).toBeLessThan(1.25);
+    expect(Math.abs(r.tsbPct)).toBeLessThan(20);
+    expect(checkDeload().needed).toBe(false);
+    expect(checkOverreaching().needed).toBe(false);
+  });
+
+  test('15 reps @ 65% 1RM não dispara fadiga neural desproporcional frente a 3 reps @ 95% 1RM', () => {
+    const now = Date.now();
+    setWorkoutLog([session(now - DAY, [ex('Agachamento Livre', sets(1, 91, 15))])]); // 65% de 140
+    resetFadigaCaches();
+    const leveAltasReps = getFatigaRaw(now).fatigue;
+
+    setWorkoutLog([session(now - DAY, [ex('Agachamento Livre', sets(1, 133, 3))])]); // 95% de 140
+    resetFadigaCaches();
+    const pesadoNeural = getFatigaRaw(now).fatigue;
+
+    expect(pesadoNeural).toBeGreaterThan(leveAltasReps);
+  });
+
+  test('RPE real informado (workoutLog e rpeBlocks) modula a fadiga diretamente', () => {
+    const now = Date.now();
+    setWorkoutLog([session(now - DAY, [ex('Supino Reto', sets(4, 80, 5, { rpe: 6 }))])]);
+    resetFadigaCaches();
+    const fRpe6 = getFatigaRaw(now).fatigue;
+
+    setWorkoutLog([session(now - DAY, [ex('Supino Reto', sets(4, 80, 5, { rpe: 10 }))])]);
+    resetFadigaCaches();
+    const fRpe10 = getFatigaRaw(now).fatigue;
+    expect(fRpe10).toBeGreaterThan(fRpe6);
+
+    setWorkoutLog([]);
+    setRpeBlocks([{
+      id: 'blk', name: 'Teste', exercises: [],
+      execHistory: [{
+        date: now - DAY,
+        exercises: [{ name: 'Supino', rmAfter: 100, sets: [{ kg: 80, reps: 5, targetRpe: 8, realRpe: 9.5 }] }],
+      }],
+    }]);
+    resetFadigaCaches();
+    const fBlkHigh = getFatigaRaw(now).fatigue;
+
+    setRpeBlocks([{
+      id: 'blk', name: 'Teste', exercises: [],
+      execHistory: [{
+        date: now - DAY,
+        exercises: [{ name: 'Supino', rmAfter: 100, sets: [{ kg: 80, reps: 5, targetRpe: 8, realRpe: 6 }] }],
+      }],
+    }]);
+    resetFadigaCaches();
+    const fBlkLow = getFatigaRaw(now).fatigue;
+    expect(fBlkHigh).toBeGreaterThan(fBlkLow);
+  });
+
+  test('periodLog e workoutLog no mesmo dia/lift são deduplicados (sem dupla contagem)', () => {
+    const now = Date.now();
+    const ts = now - DAY;
+    setWorkoutLog([session(ts, [ex('Supino Reto', sets(3, 80, 5))])]);
+    resetFadigaCaches();
+    const apenasLog = getFatigaRaw(now).fatigue;
+
+    setPeriodLog([
+      { liftKey: 'supino', weekIdx: 0, cbKey: 0, vol: 400, pct: 0.80, ts: ts + 60000 },
+      { liftKey: 'supino', weekIdx: 0, cbKey: 1, vol: 400, pct: 0.80, ts: ts + 120000 },
+    ]);
+    resetFadigaCaches();
+    const comPeriodMesmoDia = getFatigaRaw(now).fatigue;
+
+    expect(comPeriodMesmoDia).toBeCloseTo(apenasLog, 6);
+  });
+
+  test('stacking intra-dia só aplica para sessões separadas por >= 3 horas', () => {
+    const now = Date.now();
+    const base = new Date(now - DAY);
+    base.setHours(9, 0, 0, 0);
+    const t1 = base.getTime();
+
+    // Duas sessões com 30 min de diferença (mesmo treino dividido)
+    setWorkoutLog([
+      session(t1, [ex('Supino Reto', sets(3, 80, 5))]),
+      session(t1 + 30 * 60000, [ex('Agachamento Livre', sets(3, 110, 5))]),
+    ]);
+    resetFadigaCaches();
+    const mesmoTreino = getFatigaRaw(now).fatigue;
+
+    // Duas sessões com 6 horas de diferença (treino duplo no dia)
+    setWorkoutLog([
+      session(t1, [ex('Supino Reto', sets(3, 80, 5))]),
+      session(t1 + 6 * 3600000, [ex('Agachamento Livre', sets(3, 110, 5))]),
+    ]);
+    resetFadigaCaches();
+    const treinoDuplo = getFatigaRaw(now).fatigue;
+
+    expect(treinoDuplo).toBeGreaterThan(mesmoTreino);
   });
 });
 
@@ -315,7 +433,6 @@ describe('caches', () => {
     resetFadigaCaches();
     const antes = getFatigaRaw(past).fatigue;
 
-    // Acrescenta treino DEPOIS do instante consultado
     setWorkoutLog([
       session(now - 30 * DAY, [ex('Leg Press 45', sets(4, 100, 8))]),
       session(now - 2 * DAY,  [ex('Leg Press 45', sets(10, 200, 8))]),
@@ -348,18 +465,35 @@ describe('caches', () => {
     expect(a).not.toBeCloseTo(b, 6);
   });
 
-  test('alterar o perfil de recuperação invalida o cache', () => {
+  test('alterar o perfil de recuperação invalida o cache (mais velho dissipa fadiga mais devagar)', () => {
     const now = Date.now();
-    setWorkoutLog([session(now - 2 * DAY, [ex('Supino Reto', sets(5, 85, 5))])]);
+    const bloco = [];
+    for (let d = 10; d < 24; d++) bloco.push(session(now - d * DAY, [ex('Supino Reto', sets(5, 85, 5))]));
+    setWorkoutLog(bloco);
     resetFadigaCaches();
-    const jovem = getFatigaRaw(now).fatigue;
+    const jovem = getFatigaRaw(now);
 
-    document.getElementById('user-age').value = '50';  // τ mais longo → retém mais fadiga
+    document.getElementById('user-age').value = '50';
     resetFadigaCaches();
-    const maisVelho = getFatigaRaw(now).fatigue;
+    const maisVelho = getFatigaRaw(now);
 
-    expect(maisVelho).toBeGreaterThan(jovem);
+    expect(maisVelho.tauAtlDays).toBeGreaterThan(jovem.tauAtlDays);
+    expect(maisVelho.fatigue).toBeGreaterThan(jovem.fatigue);
   });
+
+  test.each([['28', '3'], ['35', '3'], ['50', '3'], ['25', '8']])(
+    'carga constante leva ATL/CTL a ~1 para qualquer perfil (idade %s, exp %s)', (age, exp) => {
+      const now = Date.now();
+      const log = [];
+      for (let d = 0; d < 240; d++) log.push(session(now - d * DAY, [ex('Supino Reto', sets(4, 80, 5))]));
+      setWorkoutLog(log);
+      document.getElementById('user-age').value = age;
+      document.getElementById('user-exp').value = exp;
+      resetFadigaCaches();
+      const r = getFatigaRaw(now);
+      expect(r.acwr).toBeGreaterThan(0.97);
+      expect(r.acwr).toBeLessThan(1.03);
+    });
 
   test('mesma consulta repetida é estável', () => {
     const now = Date.now();
@@ -415,7 +549,7 @@ describe('indicadores derivados', () => {
     resetFadigaCaches();
     const r = calcRestDays();
     expect(Number.isInteger(r)).toBe(true);
-    expect(r).toBeGreaterThanOrEqual(0);
+    expect(r).toBeGreaterThanOrEqual(1);
     expect(r).toBeLessThanOrEqual(60);
   });
 
@@ -441,7 +575,7 @@ describe('indicadores derivados', () => {
 
 describe('calcTSBProjection()', () => {
   const baseState = () => ({
-    fatigue: 5000, ctl: 4000, steadyState: 5000, steadyStateCTL: 5000, tauAtlDays: 10,
+    fatigue: 5000, ctl: 4000, steadyState: 5000, steadyStateCTL: 5000, tauAtlDays: 10, weeklyFreq: 4,
   });
 
   test('devolve um ponto por dia do horizonte', () => {
@@ -456,6 +590,13 @@ describe('calcTSBProjection()', () => {
     expect(Number.isFinite(p.tsb)).toBe(true);
     expect(Number.isFinite(p.atl)).toBe(true);
     expect(Number.isFinite(p.ctl)).toBe(true);
+  });
+
+  test('manter frequência habitual e 100% de carga sustenta steady-state com TSB médio próximo de 0', () => {
+    const steady = { fatigue: 10, ctl: 10, steadyState: 10, steadyStateCTL: 10, tauAtlDays: 7, weeklyFreq: 4 };
+    const out = calcTSBProjection(steady, 4, 1.0, 28);
+    const lastWeekAvgTsb = out.slice(-7).reduce((s, p) => s + p.tsb, 0) / 7;
+    expect(Math.abs(lastWeekAvgTsb)).toBeLessThan(4);
   });
 
   test('descanso total faz o ATL cair monotonicamente', () => {
@@ -494,6 +635,25 @@ describe('calcTSBProjection()', () => {
   test('frequência é limitada ao intervalo 0..7', () => {
     expect(() => calcTSBProjection(baseState(), 99, 1.0, 5)).not.toThrow();
     expect(() => calcTSBProjection(baseState(), -5, 1.0, 5)).not.toThrow();
+  });
+
+  test('TSB projetado usa a mesma definição do modelo real (descanso de 1 dia)', () => {
+    const now = Date.now();
+    const log = [];
+    for (let d = 1; d < 30; d++) log.push(session(now - d * DAY, [ex('Supino Reto', sets(5, 85, 5))]));
+    setWorkoutLog(log);
+    resetFadigaCaches();
+    const hoje    = getFatigaRaw(now);
+    const amanha  = getFatigaRaw(now + DAY);
+    const proj    = calcTSBProjection(hoje, 0, 1.0, 1)[0];
+    expect(proj.tsb).toBeCloseTo(amanha.tsbPct, 6);
+  });
+
+  test('CTL abaixo do pico não desloca o TSB inicial da projeção', () => {
+    const st = { fatigue: 8, ctl: 10, steadyState: 10, steadyStateCTL: 20, tauAtlDays: 7, weeklyFreq: 4, tsbPct: 20 };
+    const out = calcTSBProjection(st, 0, 1.0, 1);
+    // sem treino: ATL e CTL só decaem; TSB parte de +20% e sobe, não de −30%
+    expect(out[0].tsb).toBeGreaterThan(20);
   });
 
   test('carga zero equivale a descanso total', () => {

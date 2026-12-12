@@ -6,6 +6,14 @@ import { idbSet, idbGet, RECORD_KEY } from './db.js';
 export function uid() { return Math.random().toString(36).slice(2, 9); }
 export function g(id) { return document.getElementById(id); }
 export function round05(v) { return Math.round(v * 2) / 2; }
+export function esc(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export function getWeekRange() {
   var now    = new Date();
@@ -83,6 +91,22 @@ export function setCycleHistory(v) { cycleHistory = v; }
 export function setCustomLifts(v) { customLifts = v; }
 export function setCycleStartDates(v) { cycleStartDates = v; }
 export function setExerciseNotes(v) { exerciseNotes = v; }
+
+// Mapeia o nome de um exercício para a chave de lift ('supino' | 'agacha' | 'terra' | customId | null)
+export function liftKeyForExerciseName(name) {
+  var n = String(name || '').toLowerCase();
+  if (n.includes('supino')) return 'supino';
+  if (n.includes('agachamento') || n.includes('agacha') || n.includes('squat')) return 'agacha';
+  if (n.includes('terra') || n.includes('deadlift')) return 'terra';
+  var cl = customLifts;
+  if (cl) {
+    for (var i = 0; i < cl.length; i++) {
+      var ln = String(cl[i].name || '').toLowerCase();
+      if (ln && (n.includes(ln) || ln.includes(n))) return cl[i].id;
+    }
+  }
+  return null;
+}
 
 // ── Persistência ──────────────────────────────
 let _saveTimer = null;

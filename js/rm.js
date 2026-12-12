@@ -33,7 +33,7 @@ export function calcRM() {
   // Reps = 1: todas as fórmulas retornam o próprio peso
   var brzycki = r === 1 ? w : w * (36 / (37 - r));
   var epley   = r === 1 ? w : w * (1 + r / 30);
-  var mayhew  = w / (0.522 + 0.419 * Math.exp(-0.055 * r));
+  var mayhew  = r === 1 ? w : w / (0.522 + 0.419 * Math.exp(-0.055 * r));
   var avg     = (brzycki + epley + mayhew) / 3;
   _rmLastAvg  = avg;
 

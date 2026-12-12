@@ -1,8 +1,9 @@
 // ── GORILA GYM — workoutlog.js ────────────────
 // Registro de execucao de treinos: sessoes, sets realizados e historico
 
-import { uid, g, saveState, showUndo } from './state.js';
+import { uid, g, saveState, showUndo, esc } from './state.js';
 import { DAYS } from './constants.js';
+import { startRestTimer, isTimerAutoStart } from './timer.js';
 
 // ── Estado ────────────────────────────────────
 export let workoutLog = [];
@@ -48,6 +49,9 @@ export function addSet(session, exerciseName, setData) {
     throw new Error('Exercicio "' + exerciseName + '" nao encontrado na sessao');
   }
   var newSet = { reps: setData.reps, kg: setData.kg, completedAt: Date.now() };
+  if (setData.rpe != null && setData.rpe !== '' && isFinite(+setData.rpe)) {
+    newSet.rpe = +setData.rpe;
+  }
   var newExercises = session.exercises.map(function(ex, i) {
     if (i !== exIdx) return ex;
     return Object.assign({}, ex, { sets: ex.sets.concat(newSet) });
@@ -248,15 +252,16 @@ function renderWorkoutLogBody(lastSession) {
       ? lastEx.sets.map(function(s) { return s.kg + 'kg×' + s.reps; }).join(' · ')
       : null;
     var setsHtml = ex.sets.map(function(s, si) {
+      var rpeStr = s.rpe != null ? '<span class="wl-set-rpe">@' + s.rpe + '</span>' : '';
       return '<span class="wl-set-chip" data-ex="' + idx + '" data-set="' + si + '">' +
-        s.kg + 'kg×' + s.reps +
+        s.kg + 'kg×' + s.reps + rpeStr +
         '<button class="wl-del-set" onclick="wlRemoveSet(' + idx + ',' + si + ')">×</button></span>';
     }).join('');
     return '<div class="wl-ex-block" id="wl-ex-' + idx + '">' +
-      '<div class="wl-ex-name">' + ex.name +
-        '<span class="wl-planned"> (' + ex.plannedReps + ' · ' + ex.plannedKg + 'kg planejado)</span>' +
+      '<div class="wl-ex-name">' + esc(ex.name) +
+        '<span class="wl-planned"> (' + esc(ex.plannedReps) + ' · ' + ex.plannedKg + 'kg planejado)</span>' +
       '</div>' +
-      (lastSets ? '<div class="wl-last">Última vez: ' + lastSets + '</div>' : '') +
+      (lastSets ? '<div class="wl-last">Última vez: ' + esc(lastSets) + '</div>' : '') +
       '<div class="wl-sets" id="wl-sets-' + idx + '">' + setsHtml + '</div>' +
       '<div class="wl-add-row">' +
         '<div class="wl-stepper">' +
@@ -269,6 +274,14 @@ function renderWorkoutLogBody(lastSession) {
           '<input type="number" inputmode="numeric" class="wl-reps" id="wl-reps-' + idx + '" placeholder="reps">' +
           '<button class="wl-step" onclick="wlStep(\'wl-reps-' + idx + '\',1)" type="button">+</button>' +
         '</div>' +
+        '<select class="wl-rpe-select" id="wl-rpe-' + idx + '" title="RPE opcional">' +
+          '<option value="">RPE</option>' +
+          '<option value="6">@6</option><option value="6.5">@6.5</option>' +
+          '<option value="7">@7</option><option value="7.5">@7.5</option>' +
+          '<option value="8">@8</option><option value="8.5">@8.5</option>' +
+          '<option value="9">@9</option><option value="9.5">@9.5</option>' +
+          '<option value="10">@10</option>' +
+        '</select>' +
         '<button class="wl-add-btn" onclick="wlAddSet(' + idx + ')">+ Série</button>' +
       '</div>' +
     '</div>';
@@ -280,12 +293,15 @@ export function wlAddSet(exIdx) {
   var kg   = parseFloat(g('wl-kg-' + exIdx).value);
   var reps = parseInt(g('wl-reps-' + exIdx).value, 10);
   if (!kg || !reps) return;
+  var rpeEl = g('wl-rpe-' + exIdx);
+  var rpe   = rpeEl && rpeEl.value ? parseFloat(rpeEl.value) : null;
   if (navigator.vibrate) navigator.vibrate(30);
-  _activeSession = addSet(_activeSession, ex.name, { kg: kg, reps: reps });
+  _activeSession = addSet(_activeSession, ex.name, { kg: kg, reps: reps, rpe: rpe });
   var lastSession = getLastSessionForDay(workoutLog, _activeSession.dayIdx);
   renderWorkoutLogBody(lastSession);
   var kgInput = g('wl-kg-' + exIdx);
   if (kgInput) kgInput.value = kg; // pré-fill com kg da última série
+  if (isTimerAutoStart()) startRestTimer();
 }
 
 export function wlStep(id, delta) {
@@ -374,17 +390,18 @@ export function renderWorkoutHistory() {
 
   container.innerHTML = filtered.map(function(name) {
     var hist = getExerciseHistory(workoutLog, name).slice(-5);
-    var safeId = name.replace(/[^a-z0-9]/gi, '_');
     var rows = hist.map(function(entry) {
-      var setsStr = entry.sets.map(function(s) { return s.kg + 'kg×' + s.reps; }).join(' · ');
-      return '<tr><td>' + entry.date + '</td><td>' + setsStr + '</td>' +
+      var setsStr = entry.sets.map(function(s) {
+        return s.kg + 'kg×' + s.reps + (s.rpe != null ? '@' + s.rpe : '');
+      }).join(' · ');
+      return '<tr><td>' + esc(entry.date) + '</td><td>' + esc(setsStr) + '</td>' +
         '<td style="font-family:var(--mono);color:var(--teal);">' +
           Math.round(entry.sets.reduce(function(t,s){ return t + s.kg*s.reps; }, 0)) + ' kg</td></tr>';
     }).join('');
     return '<div class="wlh-card">' +
       '<div class="wlh-header">' +
-        '<span class="wlh-name">' + name + '</span>' +
-        '<button class="wlh-del" onclick="wlDeleteExHistory(\'' + safeId + '\')" data-name="' + name + '" title="Apagar histórico"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>' +
+        '<span class="wlh-name">' + esc(name) + '</span>' +
+        '<button class="wlh-del" data-name="' + esc(name) + '" title="Apagar histórico"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>' +
       '</div>' +
       '<table class="wlh-table"><thead><tr><th>Data</th><th>Séries</th><th>Volume</th></tr></thead>' +
       '<tbody>' + rows + '</tbody></table></div>';
@@ -444,7 +461,8 @@ function _renderExLogSets() {
   var el = g('mExLogSets');
   if (!el) return;
   el.innerHTML = _exLog.sets.map(function(s, i) {
-    return '<span class="wl-set-chip">' + s.kg + 'kg×' + s.reps +
+    var rpeStr = s.rpe != null ? '<span class="wl-set-rpe">@' + s.rpe + '</span>' : '';
+    return '<span class="wl-set-chip">' + s.kg + 'kg×' + s.reps + rpeStr +
       '<button class="wl-del-set" data-i="' + i + '">×</button></span>';
   }).join('');
   el.querySelectorAll('.wl-del-set').forEach(function(btn) {
@@ -460,11 +478,16 @@ export function exLogAddSet() {
   var kg   = parseFloat(g('mExLogKg').value);
   var reps = parseInt(g('mExLogReps').value, 10);
   if (!kg || !reps) return;
+  var rpeEl = g('mExLogRpe');
+  var rpe   = rpeEl && rpeEl.value ? parseFloat(rpeEl.value) : null;
   if (navigator.vibrate) navigator.vibrate(30);
-  _exLog.sets.push({ kg: kg, reps: reps, completedAt: Date.now() });
+  var entry = { kg: kg, reps: reps, completedAt: Date.now() };
+  if (rpe != null && isFinite(rpe)) entry.rpe = rpe;
+  _exLog.sets.push(entry);
   _renderExLogSets();
   g('mExLogReps').value = '';
   g('mExLogReps').focus();
+  if (isTimerAutoStart()) startRestTimer();
 }
 
 export function exLogSave() {
@@ -473,18 +496,23 @@ export function exLogSave() {
   var savedSrcId  = _exLog.srcId;
   var savedSets   = _exLog.sets.slice();
 
-  // Busca ou cria sessão do dia
-  var dateStr = todayStr();
+  // Busca sessão aberta ou do mesmo treino nas últimas 4 horas (agrupa exercícios)
+  var nowTs    = Date.now();
+  var dateStr  = todayStr();
   var existing = _exLog.altBoardId
     ? getLastSessionForAltBoard(workoutLog, _exLog.altBoardId)
     : getLastSessionForDay(workoutLog, _exLog.dayIdx);
+  var canReuse = existing && (
+    existing.finishedAt === null
+    || (existing.date === dateStr && (nowTs - (existing.startedAt || 0)) < 4 * 3600 * 1000)
+  );
   var session;
-  if (existing && existing.finishedAt === null) {
+  if (canReuse) {
     session = Object.assign({}, existing);
   } else {
     session = { id: uid(), date: dateStr, dayIdx: _exLog.dayIdx, dayLabel: _exLog.dayLabel,
       altBoardId: _exLog.altBoardId,
-      startedAt: Date.now(), finishedAt: null, exercises: [] };
+      startedAt: nowTs, finishedAt: null, exercises: [] };
     workoutLog = workoutLog.concat(session);
   }
 

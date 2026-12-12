@@ -51,7 +51,7 @@ const SAVE_KEYS = [
   'periodLog', 'picoCompDate',
   'rmAgacha', 'rmHistory', 'rmSupino', 'rmTerra', 'rmTestReps', 'rmTests',
   'rpeBlocks',
-  'savedWorkouts',
+  'savedAt', 'savedWorkouts',
   'userAge', 'userExp',
   'workoutLog',
 ];
@@ -464,7 +464,8 @@ describe('exportData — contrato de exportação', () => {
       'cycleHistory', 'rmHistory',
       'cardioExtra', 'savedWorkouts',
       'rpeBlocks', 'customLifts',
-      'workoutLog', '_version', '_exportedAt',
+      'workoutLog', 'deloadMode', 'periodLog', 'picoCompDate',
+      'savedAt', '_version', '_exportedAt',
     ];
 
     let jsonStr = '';

@@ -1,7 +1,7 @@
 // ── GORILA GYM — logbook.js ──────────────────
 // Kanban, banco de exercícios, drag-and-drop e progresso de carga
 
-import { uid, g, round05, parseSetCount, getWeekRange, showUndo, saveState, kgHistory, exerciseNotes } from './state.js';
+import { uid, g, round05, parseSetCount, getWeekRange, showUndo, saveState, esc, kgHistory, exerciseNotes } from './state.js';
 import { workoutLog } from './workoutlog.js';
 import { DAYS } from './constants.js';
 var _bankQuery = '';
@@ -333,7 +333,7 @@ function makeBankPill(ex) {
     : '';
   var row1 = document.createElement('div');
   row1.className = 'bprow1';
-  row1.innerHTML = (groupBadge ? groupBadge + ' ' : '') + '<span class="bpname" title="Clique para ver detalhes">' + ex.name + '</span>' + (ex.bilateral ? ' <span class="bilat-badge">×2</span>' : '');
+  row1.innerHTML = (groupBadge ? groupBadge + ' ' : '') + '<span class="bpname" title="Clique para ver detalhes">' + esc(ex.name) + '</span>' + (ex.bilateral ? ' <span class="bilat-badge">×2</span>' : '');
   row1.draggable = false;
   el.appendChild(row1);
   var bpNameEl = row1.querySelector('.bpname');
@@ -557,9 +557,9 @@ function makeBoardCard(ex, di, ei) {
   if (deloadMode && ex.kg > 0) el.classList.add('kex--deload');
   var kgLabel = dispKg > 0 ? (dispKg + 'kg') : '+ peso';
   el.innerHTML = '<span class="kexgrip" title="Arraste para mover">⋮⋮</span>'
-    + '<div class="kexname" title="Clique para ver detalhes">' + ex.name + (ex.bilateral ? ' <span class="bilat-badge">×2</span>' : '') + '</div>'
+    + '<div class="kexname" title="Clique para ver detalhes">' + esc(ex.name) + (ex.bilateral ? ' <span class="bilat-badge">×2</span>' : '') + '</div>'
     + '<div class="kexmeta' + (deloadMode && ex.kg > 0 ? ' kexmeta--deload' : '') + '">'
-    + '<span class="kexkg">' + kgLabel + '</span> · ' + ex.reps + '</div>';
+    + '<span class="kexkg">' + kgLabel + '</span> · ' + esc(ex.reps) + '</div>';
   attachInlineKgEditor(el.querySelector('.kexkg'), ex, function(newKg) {
     setExerciseKg(ex.srcId || ex.id, ex.name, newKg);
   });
@@ -807,10 +807,10 @@ export function renderPeriodGrid() {
   board.forEach(function(items, di) {
     var card = document.createElement('div'); card.className = 'wcol';
     var h = '<div class="wch"><span class="wcname">' + DAYS[di] + '</span>'
-      + (boardNames[di] ? '<span class="wctag">' + boardNames[di] + '</span>' : '')
+      + (boardNames[di] ? '<span class="wctag">' + esc(boardNames[di]) + '</span>' : '')
       + '</div><div class="wcbody">';
     if (!items.length) { h += '<span style="font-size:11px;color:var(--muted);">—</span>'; }
-    else { items.forEach(function(ex) { var pgKg = (deloadMode && ex.kg > 0) ? Math.round(ex.kg * DELOAD_FACTOR) : ex.kg; h += '<div class="srow"><span class="slbl">' + ex.name + '</span><span class="sw' + (deloadMode && ex.kg > 0 ? ' sw--deload' : '') + '">' + (pgKg > 0 ? pgKg + 'kg' : '—') + '</span><span class="sr">' + ex.reps + '</span></div>'; }); }
+    else { items.forEach(function(ex) { var pgKg = (deloadMode && ex.kg > 0) ? Math.round(ex.kg * DELOAD_FACTOR) : ex.kg; h += '<div class="srow"><span class="slbl">' + esc(ex.name) + '</span><span class="sw' + (deloadMode && ex.kg > 0 ? ' sw--deload' : '') + '">' + (pgKg > 0 ? pgKg + 'kg' : '—') + '</span><span class="sr">' + esc(ex.reps) + '</span></div>'; }); }
     h += '</div>'; card.innerHTML = h; pg.appendChild(card);
   });
 }
@@ -825,9 +825,9 @@ function makeAltCard(ex, bi, ei) {
   if (deloadMode && ex.kg > 0) el.classList.add('kex--deload');
   var kgLabel = dispKg > 0 ? (dispKg + 'kg') : '+ peso';
   el.innerHTML = '<span class="kexgrip" title="Arraste para mover">⋮⋮</span>'
-    + '<div class="kexname" title="Clique para ver detalhes">' + ex.name + (ex.bilateral ? ' <span class="bilat-badge">×2</span>' : '') + '</div>'
+    + '<div class="kexname" title="Clique para ver detalhes">' + esc(ex.name) + (ex.bilateral ? ' <span class="bilat-badge">×2</span>' : '') + '</div>'
     + '<div class="kexmeta' + (deloadMode && ex.kg > 0 ? ' kexmeta--deload' : '') + '">'
-    + '<span class="kexkg">' + kgLabel + '</span> · ' + ex.reps + '</div>';
+    + '<span class="kexkg">' + kgLabel + '</span> · ' + esc(ex.reps) + '</div>';
   attachInlineKgEditor(el.querySelector('.kexkg'), ex, function(newKg) {
     setExerciseKg(ex.srcId || ex.id, ex.name, newKg);
   });

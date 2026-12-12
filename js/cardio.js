@@ -1,7 +1,7 @@
 // ── GORILA GYM — cardio.js ─────────────────────
 // Cardio, metas semanais e construtor de treinos por zona
 
-import { uid, g, getWeekRange, showUndo, saveState, customLifts } from './state.js';
+import { uid, g, getWeekRange, showUndo, saveState, esc, customLifts } from './state.js';
 
 export let cardioBase  = [];
 export let cardioExtra = [];
@@ -83,9 +83,9 @@ export function renderCardioSessionList() {
     var row = document.createElement('div');
     row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--border);font-size:12px;';
     var typeKey   = s.type || 'outro';
-    var typeBadge = '<span class="act-type act-' + typeKey + '">' + (CARDIO_TYPE_LABELS[typeKey] || typeKey) + '</span>';
-    var wktBadge  = s.wkt ? '<span style="font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:80px;" title="' + s.wkt + '">· ' + s.wkt + '</span>' : '';
-    row.innerHTML = '<span style="color:var(--muted);font-family:var(--mono);min-width:40px;">' + s.d + '</span>'
+    var typeBadge = '<span class="act-type act-' + esc(typeKey) + '">' + esc(CARDIO_TYPE_LABELS[typeKey] || typeKey) + '</span>';
+    var wktBadge  = s.wkt ? '<span style="font-size:10px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:80px;" title="' + esc(s.wkt) + '">· ' + esc(s.wkt) + '</span>' : '';
+    row.innerHTML = '<span style="color:var(--muted);font-family:var(--mono);min-width:40px;">' + esc(s.d) + '</span>'
       + typeBadge
       + wktBadge
       + '<span style="font-weight:600;font-family:var(--mono);color:var(--teal);margin-left:auto;">' + s.t + ' min</span>';

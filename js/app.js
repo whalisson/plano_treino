@@ -2,6 +2,7 @@
 // Ponto de entrada: navegação, export/import e inicialização
 
 import { uid, g, round05, saveState, loadState, BASE_SUP, BASE_AGA, BASE_TER,
+  liftKeyForExerciseName,
   checksState, setChecksState, rmTestValues, setRmTestValues,
   rmTestReps, setRmTestReps,
   kgHistory, setKgHistory, cycleHistory, setCycleHistory,
@@ -29,6 +30,7 @@ import { renderFeeder } from './feeder.js';
 import { picoCompDate, setPicoCompDate, renderPico, picoOpenLogModal, picoSetDate, picoConfirmLog } from './pico.js';
 import { updateFadigaBar, checkDeload, checkOverreaching } from './fadiga.js';
 import { renderVolumeBars } from './volume.js';
+import { initRestTimerUI } from './timer.js';
 
 // ── Expor render functions no globalThis para que applyState as encontre ──────
 // (testes substituem via global.* no beforeEach; produção usa as funções reais)
@@ -207,6 +209,43 @@ function updateOverreachingBanner() {
 }
 globalThis.updateOverreachingBanner = updateOverreachingBanner;
 
+// ── Serialização canônica do estado ───────────
+var _localSavedAt = 0;
+
+export function serializeAppState() {
+  return {
+    rmSupino:        parseFloat((g('rm-supino') || {}).value) || BASE_SUP,
+    rmAgacha:        parseFloat((g('rm-agacha') || {}).value) || BASE_AGA,
+    rmTerra:         parseFloat((g('rm-terra')  || {}).value) || BASE_TER,
+    userAge:         parseInt((g('user-age') || {}).value, 10) || 28,
+    userExp:         parseInt((g('user-exp') || {}).value, 10) || 3,
+    checks:          checksState,
+    rmTests:         rmTestValues,
+    rmTestReps:      rmTestReps,
+    board:           board,
+    boardNames:      boardNames,
+    altBoards:       altBoards,
+    bank:            bank,
+    kgHistory:       kgHistory,
+    cycleHistory:    cycleHistory,
+    rmHistory:       rmHistory,
+    cardioExtra:     cardioExtra,
+    cardioGoal:      parseInt((g('cardioGoal') || {}).value, 10)      || 300,
+    cardioDailyGoal: parseInt((g('cardioDailyGoal') || {}).value, 10) || 43,
+    savedWorkouts:   savedWorkouts,
+    rpeBlocks:       rpeBlocks,
+    customLifts:     customLifts,
+    cycleStartDates: cycleStartDates,
+    workoutLog:      workoutLog,
+    deloadMode:      deloadMode,
+    periodLog:       periodLog,
+    picoCompDate:    picoCompDate,
+    amrapReps:       amrapReps,
+    exerciseNotes:   exerciseNotes,
+    savedAt:         Date.now(),
+  };
+}
+
 // ── gorila-save event handler ─────────────────
 document.addEventListener('gorila-save', function() {
   setSyncStatus('saving');
@@ -218,36 +257,8 @@ document.addEventListener('gorila-save', function() {
 
   var data;
   try {
-    data = {
-      rmSupino:      parseFloat(g('rm-supino').value) || BASE_SUP,
-      rmAgacha:      parseFloat(g('rm-agacha').value) || BASE_AGA,
-      rmTerra:       parseFloat(g('rm-terra').value)  || BASE_TER,
-      userAge:       parseInt((g('user-age') || {}).value) || 28,
-      userExp:       parseInt((g('user-exp') || {}).value) || 3,
-      checks:        checksState,
-      rmTests:       rmTestValues,
-      rmTestReps:    rmTestReps,
-      board:         board,
-      boardNames:    boardNames,
-      altBoards:     altBoards,
-      bank:          bank,
-      kgHistory:     kgHistory,
-      cycleHistory:  cycleHistory,
-      rmHistory:       rmHistory,
-      cardioExtra:     cardioExtra,
-      cardioGoal:      parseInt(g('cardioGoal').value)      || 300,
-      cardioDailyGoal: parseInt(g('cardioDailyGoal').value) || 43,
-      savedWorkouts: savedWorkouts,
-      rpeBlocks:     rpeBlocks,
-      customLifts:   customLifts,
-      cycleStartDates: cycleStartDates,
-      workoutLog:    workoutLog,
-      deloadMode:    deloadMode,
-      periodLog:     periodLog,
-      picoCompDate:  picoCompDate,
-      amrapReps:     amrapReps,
-      exerciseNotes: exerciseNotes,
-    };
+    data = serializeAppState();
+    _localSavedAt = data.savedAt;
   } catch(e) {
     setSyncStatus('error');
     return;
@@ -370,35 +381,10 @@ document.addEventListener('click', function(e) {
 
 // ── Export / Import de dados ──────────────────
 export function exportData() {
-  var data = {
-    _version:      1,
-    _exportedAt:   new Date().toISOString(),
-    rmSupino:      parseFloat(g('rm-supino').value) || BASE_SUP,
-    rmAgacha:      parseFloat(g('rm-agacha').value) || BASE_AGA,
-    rmTerra:       parseFloat(g('rm-terra').value)  || BASE_TER,
-    userAge:       parseInt((g('user-age') || {}).value) || 28,
-    userExp:       parseInt((g('user-exp') || {}).value) || 3,
-    checks:        checksState,
-    rmTests:       rmTestValues,
-    rmTestReps:    rmTestReps,
-    board:         board,
-    boardNames:    boardNames,
-    altBoards:     altBoards,
-    bank:          bank,
-    kgHistory:     kgHistory,
-    cycleHistory:  cycleHistory,
-    rmHistory:       rmHistory,
-    cardioExtra:     cardioExtra,
-    cardioGoal:      parseInt(g('cardioGoal').value)      || 300,
-    cardioDailyGoal: parseInt(g('cardioDailyGoal').value) || 43,
-    savedWorkouts: savedWorkouts,
-    rpeBlocks:     rpeBlocks,
-    customLifts:   customLifts,
-    cycleStartDates: cycleStartDates,
-    workoutLog:    workoutLog,
-    amrapReps:     amrapReps,
-    exerciseNotes: exerciseNotes,
-  };
+  var data = Object.assign(
+    { _version: 1, _exportedAt: new Date().toISOString() },
+    serializeAppState()
+  );
   var json  = JSON.stringify(data, null, 2);
   var blob  = new Blob([json], { type:'application/json' });
   var url   = URL.createObjectURL(blob);
@@ -457,6 +443,7 @@ g('inputImport').addEventListener('change', function(e) {
 // ── Init: aplica estado salvo e renderiza tudo ─
 export function applyState(saved) {
   if (saved) {
+    if (saved.savedAt)        _localSavedAt = Math.max(_localSavedAt, +saved.savedAt || 0);
     if (saved.rmSupino)       g('rm-supino').value  = saved.rmSupino;
     if (saved.rmAgacha)       g('rm-agacha').value  = saved.rmAgacha;
     if (saved.rmTerra)        g('rm-terra').value   = saved.rmTerra;
@@ -517,6 +504,18 @@ export function applyState(saved) {
 }
 globalThis.applyState = applyState;
 
+function _applyRemoteState(data) {
+  if (!data) return false;
+  var remoteSavedAt = +data.savedAt || 0;
+  if (_localSavedAt > 0 && remoteSavedAt > 0 && remoteSavedAt < _localSavedAt) {
+    try { if (typeof fbSave === 'function') fbSave(serializeAppState()); } catch(_err) {}
+    return false;
+  }
+  applyState(data);
+  idbSet(RECORD_KEY, data).catch(function() {});
+  return true;
+}
+
 loadState().then(function(saved) {
   if (saved) { applyState(saved); return; }
 
@@ -530,8 +529,7 @@ loadState().then(function(saved) {
     document.removeEventListener('gorila-state-loaded', handler);
     var result = e.detail;
     if (result && result.data) {
-      applyState(result.data);
-      idbSet(RECORD_KEY, result.data).catch(function() {});
+      _applyRemoteState(result.data);
     } else if (result && result.user) {
       applyState(null);
     } else {
@@ -541,33 +539,18 @@ loadState().then(function(saved) {
 }).catch(function() { applyState(null); });
 
 // gorila-state-loaded event (re-login ou dados mais recentes do Firebase)
-// Só aplica se trouxer dados reais — nunca chama applyState(null) aqui
-// para não sobrescrever dados locais já carregados
+// Só aplica se trouxer dados reais e não for mais antigo que o estado local já salvo.
 document.addEventListener('gorila-state-loaded', function(e) {
   var result = e.detail;
   if (result && result.data) {
-    applyState(result.data);
-    idbSet(RECORD_KEY, result.data).catch(function() {});
+    _applyRemoteState(result.data);
   }
 });
 
 // ── Scroll para semana atual na Periodização ──
 
-// Retorna a chave do lift (ex: 'supino') para um nome de exercício do logbook
-export function liftKeyForExerciseName(name) {
-  var n = name.toLowerCase();
-  if (n.includes('supino'))                          return 'supino';
-  if (n.includes('agachamento') || n.includes('agacha') || n.includes('squat')) return 'agacha';
-  if (n.includes('terra') || n.includes('deadlift')) return 'terra';
-  var _customLifts = customLifts;
-  if (_customLifts) {
-    for (var i = 0; i < _customLifts.length; i++) {
-      var ln = _customLifts[i].name.toLowerCase();
-      if (n.includes(ln) || ln.includes(n)) return _customLifts[i].id;
-    }
-  }
-  return null;
-}
+// Re-exporta liftKeyForExerciseName (implementado em state.js)
+export { liftKeyForExerciseName };
 globalThis.liftKeyForExerciseName = liftKeyForExerciseName;
 
 // Detecta qual lift é o "principal" do dia para direcionar o scroll da periodização.
@@ -733,6 +716,9 @@ if (_btnDeload) {
     saveState();
   });
 }
+
+// Inicializa cronômetro de descanso integrado
+initRestTimerUI();
 
 // Call fbInit if available (firebase.js is a regular script)
 if (typeof fbInit === 'function') fbInit();

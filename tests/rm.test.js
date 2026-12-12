@@ -10,7 +10,7 @@
 // ── Helpers locais com a mesma lógica de calcRM() ──────────────────
 function brzycki(w, r) { return r === 1 ? w : w * (36 / (37 - r)); }
 function epley(w, r)   { return r === 1 ? w : w * (1 + r / 30); }
-function mayhew(w, r)  { return w / (0.522 + 0.419 * Math.exp(-0.055 * r)); }
+function mayhew(w, r)  { return r === 1 ? w : w / (0.522 + 0.419 * Math.exp(-0.055 * r)); }
 function avgRM(w, r)   { return (brzycki(w, r) + epley(w, r) + mayhew(w, r)) / 3; }
 
 describe('Fórmula Brzycki', () => {
@@ -52,9 +52,8 @@ describe('Fórmula Epley', () => {
 });
 
 describe('Fórmula Mayhew', () => {
-  test('com 1 repetição retorna ~108,9 kg para 100 kg', () => {
-    // w / (0.522 + 0.419 × e^{-0.055×1}) = 100 / (0.522 + 0.419 × 0.9465) ≈ 100 / 0.9186 ≈ 108.86
-    expect(mayhew(100, 1)).toBeCloseTo(108.86, 0);
+  test('com 1 repetição retorna o próprio peso (alinhado com estimate1RM)', () => {
+    expect(mayhew(100, 1)).toBe(100);
   });
 
   test('mais reps → maior 1RM estimado', () => {
@@ -75,9 +74,13 @@ describe('Média das 3 fórmulas (avgRM)', () => {
     expect(avgRM(w, r)).toBeCloseTo(expected, 5);
   });
 
-  test('com 1 rep, a média é calculada corretamente', () => {
-    // Brzycki=100, Epley=100, Mayhew≈108.86 → média ≈ (100+100+108.86)/3 ≈ 102.95
-    expect(avgRM(100, 1)).toBeCloseTo(102.95, 0);
+  test('com 1 rep, a média retorna o próprio peso e calcRM() acompanha', () => {
+    expect(avgRM(100, 1)).toBe(100);
+    document.getElementById('rmW').value = '100';
+    document.getElementById('rmR').value = '1';
+    calcRM();
+    expect(document.getElementById('rmResult').textContent).toBe('100.0 kg');
+    expect(document.getElementById('rmMayhew').textContent).toBe('100.0 kg');
   });
 });
 

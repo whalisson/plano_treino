@@ -1,27 +1,11 @@
 // ── GORILA GYM — rpe.js ──────────────────────
 // Blocos de treino por RPE e integração com Logbook
 
-import { uid, g, round05, parseSetCount, getWeekRange, showUndo, saveState, customLifts, cycleStartDates } from './state.js';
+import { uid, g, round05, parseSetCount, getWeekRange, showUndo, saveState, esc, customLifts, cycleStartDates } from './state.js';
+import { RPE_ROWS, RPE_TABLE } from './constants.js';
 import { board, bank, renderKanban, renderPeriodGrid } from './logbook.js';
 
-export var RPE_ROWS  = [10,9.5,9,8.5,8,7.5,7,6.5,6,5.5,5,4.5,4,3.5,3];
-export var RPE_TABLE = {
-  10:  [1,     0.955, 0.922, 0.892, 0.863, 0.837, 0.811, 0.786, 0.762, 0.739, 0.707, 0.680, 0.653, 0.626, 0.599],
-  9.5: [0.9775,0.9385,0.907, 0.8775,0.850, 0.824, 0.7985,0.774, 0.7505,0.723, 0.6935,0.6665,0.6395,0.6125,0.5855],
-  9:   [0.955, 0.922, 0.892, 0.863, 0.837, 0.811, 0.786, 0.762, 0.739, 0.707, 0.680, 0.653, 0.626, 0.599, 0.572],
-  8.5: [0.9385,0.907, 0.8775,0.850, 0.824, 0.7985,0.774, 0.7505,0.723, 0.6935,0.6665,0.6395,0.6125,0.5855,0.5585],
-  8:   [0.922, 0.892, 0.863, 0.837, 0.811, 0.786, 0.762, 0.739, 0.707, 0.680, 0.653, 0.626, 0.599, 0.572, 0.545],
-  7.5: [0.907, 0.8775,0.850, 0.824, 0.7985,0.774, 0.7505,0.723, 0.6935,0.6665,0.6395,0.6125,0.5855,0.5585,0.5315],
-  7:   [0.892, 0.863, 0.837, 0.811, 0.786, 0.762, 0.739, 0.707, 0.680, 0.653, 0.626, 0.599, 0.572, 0.545, 0.518],
-  6.5: [0.8775,0.850, 0.824, 0.7985,0.774, 0.7505,0.723, 0.6935,0.6665,0.6395,0.6125,0.5855,0.5585,0.5315,0.5045],
-  6:   [0.863, 0.837, 0.811, 0.786, 0.762, 0.739, 0.707, 0.680, 0.653, 0.626, 0.599, 0.572, 0.545, 0.518, 0.491],
-  5.5: [0.850, 0.824, 0.7985,0.774, 0.7505,0.723, 0.6935,0.6665,0.6395,0.6125,0.5855,0.5585,0.5315,0.5045,0.4775],
-  5:   [0.837, 0.811, 0.786, 0.762, 0.739, 0.707, 0.680, 0.653, 0.626, 0.599, 0.572, 0.545, 0.518, 0.491, 0.464],
-  4.5: [0.824, 0.7985,0.774, 0.7505,0.723, 0.6935,0.6665,0.6395,0.6125,0.5855,0.5585,0.5315,0.5045,0.4775,0.4505],
-  4:   [0.811, 0.786, 0.762, 0.739, 0.707, 0.680, 0.653, 0.626, 0.599, 0.572, 0.545, 0.518, 0.491, 0.464, 0.437],
-  3.5: [0.7985,0.774, 0.7505,0.723, 0.6935,0.6665,0.6395,0.6125,0.5855,0.5585,0.5315,0.5045,0.4775,0.4505,0.4235],
-  3:   [0.786, 0.762, 0.739, 0.707, 0.680, 0.653, 0.626, 0.599, 0.572, 0.545, 0.518, 0.491, 0.464, 0.437, 0.410],
-};
+export { RPE_ROWS, RPE_TABLE };
 
 export let rpeBlocks           = [];
 var rpeCurrentExercises = [];
@@ -283,7 +267,7 @@ export function renderRPEBlocks() {
     var hdr = document.createElement('div'); hdr.className = 'rpe-blk-header';
     var createdStr = blk.createdAt ? new Date(blk.createdAt).toLocaleDateString('pt-BR') : '';
     var lastUsedStr = blk.lastUsed ? ' · último uso ' + new Date(blk.lastUsed).toLocaleDateString('pt-BR') : '';
-    hdr.innerHTML = '<span class="rpe-blk-name">' + blk.name + '</span>'
+    hdr.innerHTML = '<span class="rpe-blk-name">' + esc(blk.name) + '</span>'
       + '<span class="rpe-blk-count">' + blk.exercises.length + ' exercício' + (blk.exercises.length !== 1 ? 's' : '')
       + (createdStr ? ' · criado ' + createdStr : '') + lastUsedStr + '</span>';
 
@@ -297,7 +281,7 @@ export function renderRPEBlocks() {
         return '<span class="rpe-blk-set" style="color:' + col + ';border-color:' + col.replace('#','rgba(') + '33);">'
           + s.count + '×' + s.reps + ' @RPE' + s.rpe + ' = ' + wStr + '</span>';
       }).join('');
-      exEl.innerHTML = '<div class="rpe-blk-ex-name">' + ex.name + '<span class="rpe-blk-rm">1RM: ' + ex.rm + ' kg</span></div>'
+      exEl.innerHTML = '<div class="rpe-blk-ex-name">' + esc(ex.name) + '<span class="rpe-blk-rm">1RM: ' + ex.rm + ' kg</span></div>'
         + '<div class="rpe-blk-sets">' + setsHtml + '</div>';
       exWrap.appendChild(exEl);
     });
@@ -372,7 +356,7 @@ export function renderRPEBlocks() {
 
           var exRow = document.createElement('div');
           exRow.className = 'rpe-blk-hist-exrow';
-          exRow.innerHTML = '<span class="rpe-blk-hist-exname">' + ex.name + '</span>'
+          exRow.innerHTML = '<span class="rpe-blk-hist-exname">' + esc(ex.name) + '</span>'
             + '<span class="rpe-blk-hist-pill">' + filled.length + '/' + ex.sets.length + ' séries</span>'
             + '<span class="rpe-blk-hist-pill" style="color:' + getRPEColor(Math.round(avg)) + ';border-color:' + getRPEColor(Math.round(avg)).replace('#','rgba(') + '44);">RPE ' + avg.toFixed(1) + '</span>'
             + (rmChanged ? '<span class="rpe-blk-hist-rm">↑RM ' + ex.rmBefore + '→' + ex.rmAfter + ' kg</span>' : '');
@@ -492,7 +476,7 @@ export function buildExecRPEBody(blk) {
     hdr.className = 'exec-ex-header';
     hdr.innerHTML =
       '<div>'
-      + '<div class="exec-ex-name">' + ex.name + '</div>'
+      + '<div class="exec-ex-name">' + esc(ex.name) + '</div>'
       + '<div class="exec-ex-sub">' + expandedSets.length + ' série' + (expandedSets.length !== 1 ? 's' : '') + ' · RPE alvo: ' + primaryTarget + biasTxt + '</div>'
       + '</div>'
       + '<div class="exec-rm-badge" id="exec-rm-badge-' + exIdx + '" onclick="toggleExecRM(' + exIdx + ')">RM: <span id="exec-rm-val-' + exIdx + '">' + effectiveRM + ' kg</span></div>';
@@ -740,11 +724,21 @@ function showExecToast(msg) {
   setTimeout(function() { toast.classList.remove('show'); }, 2500);
 }
 
-g('btnCloseExecRPE').addEventListener('click', function() {
-  g('mExecRPE').classList.remove('on');
+export function closeExecRPEModal() {
+  var m = g('mExecRPE');
+  if (m) m.classList.remove('on');
   execRPETarget = null;
   execStates    = {};
-});
+}
+
+if (typeof document !== 'undefined') {
+  var _boundCloseBtns = new Set();
+  document.querySelectorAll('.js-close-exec-rpe, #btnCloseExecRPE').forEach(function(btn) {
+    if (_boundCloseBtns.has(btn)) return;
+    _boundCloseBtns.add(btn);
+    btn.addEventListener('click', closeExecRPEModal);
+  });
+}
 
 export function concludeExecRPE() {
   if (!execRPETarget) return;

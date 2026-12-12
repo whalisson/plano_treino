@@ -229,3 +229,17 @@ describe('calcRPEWeight() — casos adicionais', () => {
     expect(result.rounded).toBeGreaterThan(0);
   });
 });
+
+describe('closeExecRPEModal — botões de fechar no topo e rodapé', () => {
+  test('ambos os botões .js-close-exec-rpe fecham o modal #mExecRPE', () => {
+    const modal = document.getElementById('mExecRPE');
+    const btns = document.querySelectorAll('.js-close-exec-rpe');
+    expect(btns.length).toBeGreaterThanOrEqual(2);
+
+    btns.forEach(btn => {
+      modal.classList.add('on');
+      btn.click();
+      expect(modal.classList.contains('on')).toBe(false);
+    });
+  });
+});

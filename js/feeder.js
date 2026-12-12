@@ -1,7 +1,7 @@
 // ── GORILA GYM — feeder.js ───────────────────────
 // Feeder sets (aquecimento automático) por exercício
 
-import { g, round05, parseSetCount, checksState, customLifts,
+import { g, round05, parseSetCount, esc, liftKeyForExerciseName, checksState, customLifts,
   BASE_SUP, BASE_AGA, BASE_TER } from './state.js';
 import { board } from './logbook.js';
 import { workoutLog } from './workoutlog.js';
@@ -15,20 +15,6 @@ const FEEDERS = [
 ];
 
 let selectedEx = null;
-
-// ── Mapeia nome para chave de lift ───────────────
-function liftKeyFor(name) {
-  var n = name.toLowerCase();
-  if (n.includes('supino')) return 'supino';
-  if (n.includes('agachamento') || n.includes('agacha') || n.includes('squat')) return 'agacha';
-  if (n.includes('terra') || n.includes('deadlift')) return 'terra';
-  var cl = customLifts || [];
-  for (var i = 0; i < cl.length; i++) {
-    var ln = cl[i].name.toLowerCase();
-    if (n.includes(ln) || ln.includes(n)) return cl[i].id;
-  }
-  return null;
-}
 
 // ── Peso da série atual na periodização ─────────
 function getPeriodWeight(liftKey, rm) {
@@ -101,7 +87,7 @@ function getAllExercises() {
     (day || []).forEach(function(item) {
       if (!item.name || seen[item.name]) return;
       seen[item.name] = true;
-      var key = liftKeyFor(item.name);
+      var key = liftKeyForExerciseName(item.name);
       var color = '#6b7280';
       if (key === 'supino')      color = LIFT_SOLID.supino || '#50e3c2';
       else if (key === 'agacha') color = LIFT_SOLID.agacha || '#c9ff3a';
@@ -139,14 +125,14 @@ export function renderFeeder() {
 
     if (!ww) {
       card.innerHTML =
-        '<div class="feeder-ex-name" style="color:' + ex.color + '">' + ex.name + '</div>'
+        '<div class="feeder-ex-name" style="color:' + ex.color + '">' + esc(ex.name) + '</div>'
         + '<div class="feeder-ex-none">Sem dados</div>';
       card.style.opacity = '.45';
       card.style.cursor = 'default';
     } else {
       if (!firstWithData) firstWithData = ex.name;
       card.innerHTML =
-        '<div class="feeder-ex-name" style="color:' + ex.color + '">' + ex.name + '</div>'
+        '<div class="feeder-ex-name" style="color:' + ex.color + '">' + esc(ex.name) + '</div>'
         + '<div class="feeder-ex-working">' + ww.kg + '<span>kg</span></div>'
         + '<div class="feeder-ex-source">' + (ww.source === 'log' ? 'último log' : 'periodização') + '</div>';
       card.addEventListener('click', function() {
@@ -168,7 +154,7 @@ export function renderFeeder() {
   detailEl.style.display = 'block';
 
   g('feederDetailTitle').innerHTML =
-    '<span style="color:' + sel.color + '">' + sel.name + '</span>'
+    '<span style="color:' + sel.color + '">' + esc(sel.name) + '</span>'
     + '&nbsp;<span class="feeder-working-badge">' + ww.kg + ' kg · '
     + (ww.source === 'log' ? 'último log' : 'periodização') + '</span>';
 

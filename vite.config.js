@@ -8,10 +8,8 @@ export default defineConfig({
     setupFiles: ['./tests/setup.js'],
     coverage: {
       provider: 'v8',
-      include: [
-        'js/state.js', 'js/rm.js', 'js/rpe.js',
-        'js/logbook.js', 'js/cardio.js', 'js/periodizacao.js',
-      ],
+      include: ['js/**/*.js'],
+      exclude: ['js/firebase-config.js', 'js/firebase.js'],
       reporter: ['text', 'lcov', 'html'],
     },
   },

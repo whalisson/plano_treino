@@ -200,6 +200,8 @@ export function picoConfirmLog() {
 
   document.querySelectorAll('.ntab').forEach(function(t)  { t.classList.remove('on'); });
   document.querySelectorAll('.pg').forEach(function(pg)   { pg.classList.remove('on'); });
-  document.querySelector('[data-p="logbook"]').classList.add('on');
-  g('pg-logbook').classList.add('on');
+  var logTab = document.querySelector('[data-p="logbook"]');
+  if (logTab) logTab.classList.add('on');
+  var logPg = g('pg-logbook');
+  if (logPg) logPg.classList.add('on');
 }
